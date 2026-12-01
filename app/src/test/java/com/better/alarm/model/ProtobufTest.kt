@@ -56,6 +56,7 @@ message Alarmtone {
   required string type = 1;
   // decoded as message with one of these types:
   //   message Default, serial name 'Default'
+  //   message Plexamp, serial name 'Plexamp'
   //   message Silent, serial name 'Silent'
   //   message Sound, serial name 'Sound'
   //   message SystemDefault, serial name 'SystemDefault'
@@ -68,6 +69,12 @@ message DaysOfWeek {
 }
 
 message Default {
+}
+
+message Plexamp {
+  required string playlist = 1;
+  // WARNING: a default value decoded when value is missing
+  optional string playlistUri = 2;
 }
 
 message Silent {

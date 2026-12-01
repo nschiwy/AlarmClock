@@ -1,6 +1,5 @@
 plugins {
   id("com.android.application")
-  kotlin("android")
   jacoco
   kotlin("plugin.serialization")
 }
@@ -9,7 +8,7 @@ jacoco { toolVersion = "0.8.8" }
 
 // ./gradlew test connectedDevelopDebugAndroidTest jacocoTestReport
 // task must be created, examples in Kotlin which call tasks.jacocoTestReport do not work
-tasks.create("jacocoTestReport", JacocoReport::class.java) {
+tasks.register("jacocoTestReport", JacocoReport::class.java) {
   group = "Reporting"
   description = "Generate Jacoco coverage reports."
 
@@ -37,16 +36,20 @@ tasks.create("jacocoTestReport", JacocoReport::class.java) {
   classDirectories.setFrom(
       files(
           listOf(
-              fileTree("$buildDir/intermediates/javac/$developDebug") { exclude(fileFilter) },
-              fileTree("$buildDir/tmp/kotlin-classes/$developDebug") { exclude(fileFilter) },
+              fileTree(layout.buildDirectory.dir("intermediates/javac/$developDebug")) {
+                exclude(fileFilter)
+              },
+              fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/$developDebug")) {
+                exclude(fileFilter)
+              },
           )))
 
   // execution data from both unit and instrumentation tests
   executionData.setFrom(
-      fileTree(project.buildDir) {
+      fileTree(layout.buildDirectory) {
         include(
             // unit tests
-            "jacoco/test${"developDebug".capitalize()}UnitTest.exec",
+            "jacoco/testDevelopDebugUnitTest.exec",
             // instrumentation tests
             "outputs/code_coverage/${developDebug}AndroidTest/connected/**/*.ec",
         )
@@ -76,19 +79,21 @@ val acraEmail =
 
 @Suppress("UnstableApiUsage")
 android {
-  compileSdk = 33
+  compileSdk = 35
   defaultConfig {
     versionCode = 31601
     versionName = "3.16.01"
-    applicationId = "com.better.alarm"
+    applicationId = "tech.schiwy.alarm"
     minSdk = 21
-    targetSdk = 33
+    targetSdk = 35
     testApplicationId = "com.better.alarm.test"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    multiDexEnabled = true
   }
   namespace = "com.better.alarm"
   testNamespace = "com.better.alarm.debug"
+
+  buildFeatures { buildConfig = true }
+
   signingConfigs {
     create("release") {
       storeFile = file("upload-keystore.jks")
@@ -106,7 +111,7 @@ android {
     }
     getByName("release") {
       isMinifyEnabled = false
-      proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.txt")
+      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.txt")
       buildConfigField("String", "ACRA_EMAIL", "\"$acraEmail\"")
       getByName("release") { signingConfig = signingConfigs.getByName("release") }
     }
@@ -115,13 +120,13 @@ android {
   flavorDimensions.add("default")
 
   productFlavors {
-    create("develop") { applicationId = "com.better.alarm" }
-    create("premium") { applicationId = "com.premium.alarm" }
+    create("develop") { applicationId = "tech.schiwy.alarm" }
+    create("premium") { applicationId = "tech.schiwy.alarm.premium" }
   }
 
   installation {
     timeOutInMs = 20 * 60 * 1000 // 20 minutes
-    installOptions("-d", "-t")
+    installOptions.addAll(listOf("-d", "-t"))
   }
 
   useLibrary("android.test.runner")
@@ -135,12 +140,9 @@ android {
   testOptions { unitTests.isReturnDefaultValues = true }
 }
 
-tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-  kotlinOptions {
-    freeCompilerArgs =
-        freeCompilerArgs + "-opt-in=kotlin.RequiresOptIn" + "-opt-in=kotlin.Experimental"
-
-    jvmTarget = "1.8"
+kotlin {
+  compilerOptions {
+    freeCompilerArgs.addAll("-opt-in=kotlin.RequiresOptIn", "-opt-in=kotlin.Experimental")
   }
 }
 

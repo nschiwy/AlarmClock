@@ -23,6 +23,7 @@ import com.better.alarm.notifications.notificationBuilder
 import com.better.alarm.platform.WakeLockManager
 import com.better.alarm.platform.Wakelocks
 import com.better.alarm.platform.oreo
+import com.better.alarm.plexamp.PlexampController
 import com.better.alarm.receivers.Intents
 import io.reactivex.Observable
 import io.reactivex.Scheduler
@@ -75,6 +76,16 @@ class AlertServiceWrapper : Service() {
             fadeInTimeInMillis = get<Prefs>().fadeInTimeInSeconds.observe().map { it * 1000 },
             scheduler = get(),
             vibratePreference = get<Prefs>().vibrate.observe())
+      }
+
+      factory { PlexampController(get(), logger("PlexampController")) }
+
+      factory<AlertPlugin>(named("PlexampPlugin")) {
+        PlexampPlugin(
+            log = logger("AlertService"),
+            plexampController = get(),
+            fallbackPlayerFactory = { PlayerWrapper(get(), get(), logger("AlertService")) },
+        )
       }
 
       single<NotificationsPlugin> {

@@ -96,6 +96,7 @@ suspend fun Alarmtone.userFriendlyTitle(context: Context): CharSequence {
   checkNotNull(Looper.myLooper()) { "userFriendlyTitle should be called from the main thread" }
   return when (this) {
     is Alarmtone.Silent -> context.getText(R.string.silent_alarm_summary)
+    is Alarmtone.Plexamp -> context.getString(R.string.plexamp_playlist_summary, playlist)
     else ->
         ringtoneManagerUri() //
             ?.toUri()

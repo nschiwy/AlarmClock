@@ -31,6 +31,7 @@ import com.better.alarm.logger.loggerModule
 import com.better.alarm.notifications.BackgroundNotifications
 import com.better.alarm.platform.WakeLockManager
 import com.better.alarm.platform.Wakelocks
+import com.better.alarm.plexamp.PlexampController
 import com.better.alarm.receivers.ScheduledReceiver
 import com.better.alarm.services.AlertServicePusher
 import com.better.alarm.services.KlaxonPlugin
@@ -137,6 +138,7 @@ fun startKoin(context: Context): Koin {
     factory { get<Context>().getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager }
     factory { get<Context>().getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     factory { get<Context>().resources }
+    single { PlexampController(get(), logger("PlexampController")) }
 
     factory(named("volumePreferenceDemo")) {
       KlaxonPlugin(

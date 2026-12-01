@@ -209,4 +209,15 @@
     <string name="app_default_ringtone">App default (%s)</string>
     <string name="set_exact_alarm_permission_title">Permission to set exact alarm time</string>
     <string name="set_exact_alarm_permission_text">To set an alarm at the exact time, permission to set exact alarm time is required.</string>
+
+    <!-- Plexamp / Music integration -->
+    <string name="details_alarm_sound_title">Alarm sound</string>
+    <string name="details_sound_ringtone">Ringtone</string>
+    <string name="details_sound_plexamp">Plexamp Playlist</string>
+    <string name="plexamp_playlist_summary">Plexamp: %s</string>
+    <string name="plexamp_picker_title">Plexamp Playlist</string>
+    <string name="plexamp_playlist_hint">Enter playlist name (e.g. Morning Chill)</string>
+    <string name="plexamp_test_button">Test in Plexamp</string>
+    <string name="plexamp_not_installed_warning">Plexamp is not installed on this device. When the alarm triggers, a fallback tone will play unless Plexamp is installed.</string>
+    <string name="plexamp_install_button">Install Plexamp</string>
 </resources>

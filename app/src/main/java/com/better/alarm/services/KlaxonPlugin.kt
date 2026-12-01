@@ -85,7 +85,7 @@ class KlaxonPlugin(
   }
 
   private fun playAlarm(alarm: PluginAlarmData) {
-    if (alarm.alarmtone !is Alarmtone.Silent) {
+    if (alarm.alarmtone !is Alarmtone.Silent && alarm.alarmtone !is Alarmtone.Plexamp) {
       player?.run {
         try {
           setPerceivedVolume(0f)

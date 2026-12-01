@@ -1,14 +1,13 @@
 buildscript {
   repositories { google() }
-  dependencies { dependencies { classpath("com.android.tools.build:gradle:7.3.1") } }
+  dependencies { dependencies { classpath("com.android.tools.build:gradle:9.5.3") } }
 }
 
 plugins {
   jacoco
   id("com.diffplug.spotless") version "6.23.2"
-  val kotlin = "1.9.22"
+  val kotlin = "2.2.10"
   kotlin("plugin.serialization") version kotlin apply false
-  kotlin("android") version kotlin apply false
 }
 
 allprojects {
@@ -34,7 +33,7 @@ subprojects {
     spotless {
       kotlin {
         target("build.gradle.kts", "**/*.kt")
-        targetExclude("$buildDir/**/*.kt")
+        targetExclude("**/build/**/*.kt")
         targetExclude("**/test/resources/**/*.kt")
         ktfmt()
         lineEndings = com.diffplug.spotless.LineEnding.UNIX
@@ -44,7 +43,7 @@ subprojects {
     spotless {
       java {
         target("**/*.java")
-        targetExclude("$buildDir/**/*.java")
+        targetExclude("**/build/**/*.java")
         googleJavaFormat()
         lineEndings = com.diffplug.spotless.LineEnding.UNIX
       }

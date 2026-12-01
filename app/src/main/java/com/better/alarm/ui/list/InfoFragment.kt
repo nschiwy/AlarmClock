@@ -13,6 +13,7 @@ import android.view.animation.AnimationUtils
 import android.widget.TextSwitcher
 import android.widget.TextView
 import android.widget.ViewSwitcher
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.better.alarm.R
 import com.better.alarm.data.Prefs
@@ -85,7 +86,11 @@ class InfoFragment : Fragment() {
                   emitter.onNext(System.currentTimeMillis())
                 }
               }
-          requireActivity().registerReceiver(tickReceiver, IntentFilter(Intent.ACTION_TIME_TICK))
+          ContextCompat.registerReceiver(
+              requireActivity(),
+              tickReceiver,
+              IntentFilter(Intent.ACTION_TIME_TICK),
+              ContextCompat.RECEIVER_NOT_EXPORTED)
           emitter.setCancellable { requireActivity().unregisterReceiver(tickReceiver) }
         }
         .startWith(System.currentTimeMillis())

@@ -53,10 +53,12 @@ private constructor(private val preferences: SharedPreferences, private val logg
             val listener =
                 object : SharedPreferences.OnSharedPreferenceChangeListener {
                   override fun onSharedPreferenceChanged(
-                      preferences: SharedPreferences,
-                      key: String
+                      preferences: SharedPreferences?,
+                      key: String?
                   ) {
-                    emitter.onNext(key)
+                    if (key != null) {
+                      emitter.onNext(key)
+                    }
                   }
 
                   protected fun finalize() {
