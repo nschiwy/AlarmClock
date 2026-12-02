@@ -9,7 +9,7 @@ In particular, this version was created to allow the use of Plexamp playlists as
 Please note that this version of the app is partially using AI-generated code.
 
 # Features
-* Use Plexamp as your alarm! This is meant as a replacement for the options in the Google Clock app that require a subscription or simply don't work.
+* Use music from your Plex library as your alarm! Connect either locally or through Plex.tv to access your server and play your music to wake you up.
 * Low volume gentle alarm which starts some time before the main alarm (when you are in good sleep phase to wake up, you will hear the low volume alarm and wake up most refreshed. 30 minutes is most of the time enough to catch the fast sleep phase)
 * Cool time picker like in Jelly Bean. No more spinning, only phone-style keyboard!
 * Volume fade in and vibration starting only after completed fade in

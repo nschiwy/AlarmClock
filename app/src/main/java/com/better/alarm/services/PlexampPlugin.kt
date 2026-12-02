@@ -58,7 +58,7 @@ class PlexampPlugin(
 
         val trackUrls = tracksResult.getOrNull()
         if (!trackUrls.isNullOrEmpty()) {
-          val streamUrl = trackUrls.first()
+          val streamUrl = trackUrls.random()
           log.debug { "[PlexampPlugin] Starting native in-app stream: $streamUrl" }
           player = playerFactory().apply {
             setPerceivedVolume(0f)

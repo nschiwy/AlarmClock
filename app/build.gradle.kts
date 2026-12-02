@@ -81,8 +81,8 @@ val acraEmail =
 android {
   compileSdk = 35
   defaultConfig {
-    versionCode = 31601
-    versionName = "3.16.01"
+    versionCode = 31602
+    versionName = "4.0.0"
     applicationId = "tech.schiwy.alarm"
     minSdk = 21
     targetSdk = 35

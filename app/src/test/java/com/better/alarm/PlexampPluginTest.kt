@@ -106,4 +106,25 @@ class PlexampPluginTest {
     assertThat(Alarmtone.fromString("Plexamp:Chill Beats|https://listen.plex.tv/test"))
         .isEqualTo(toneWithUri)
   }
+
+  @Test
+  fun `plexamp direct server configured picks random track url from playlist`() {
+    every { prefsMock.plexServerConfig() } returns PlexServerConfig(serverUrl = "http://localhost:32400", plexToken = "token")
+    io.mockk.coEvery { clientMock.fetchPlaylistTrackUrls("http://localhost:32400", "token", "Morning Chill") } returns
+        Result.success(listOf("http://url1", "http://url2", "http://url3"))
+
+    val disposable =
+        plugin.go(
+            PluginAlarmData(1, Alarmtone.Plexamp("Morning Chill"), "Alarm"),
+            false,
+            Observable.just(TargetVolume.FADED_IN),
+        )
+
+    io.mockk.coVerify { clientMock.fetchPlaylistTrackUrls("http://localhost:32400", "token", "Morning Chill") }
+    verify { playerMock.setDataSource(any()) }
+    verify { playerMock.startAlarm() }
+
+    disposable.dispose()
+    verify { playerMock.stop() }
+  }
 }

@@ -198,7 +198,7 @@ object PlexServerSetupDialog {
           withContext(Dispatchers.Main) {
             val trackUrls = trackResult.getOrNull()
             if (!trackUrls.isNullOrEmpty()) {
-              val streamUrl = trackUrls.first()
+              val streamUrl = trackUrls.random()
               statusText.text = "Streaming '$selectedPlaylist' inside app..."
               statusText.setTextColor(Color.GREEN)
               previewBtn.text = "Stop Audio Preview"

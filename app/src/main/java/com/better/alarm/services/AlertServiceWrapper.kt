@@ -167,7 +167,10 @@ class AlertServiceWrapper : Service() {
                     factory<Context> { this@AlertServiceWrapper }
                     factory { GlobalContext.get().get<NotificationManager>() }
                     factory { GlobalContext.get().get<Prefs>() }
-                    factory { GlobalContext.get().get<PlexApiClient>() }
+                    factory {
+                      runCatching { GlobalContext.get().get<PlexApiClient>() }
+                          .getOrElse { PlexApiClient(logger("AlertService")) }
+                    }
                     factory { GlobalContext.get().get<Scheduler>() }
                     factory { GlobalContext.get().get<Vibrator>() }
                     factory { GlobalContext.get().get<Resources>() }
