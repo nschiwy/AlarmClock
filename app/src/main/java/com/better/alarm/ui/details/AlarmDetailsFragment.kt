@@ -40,7 +40,6 @@ import com.better.alarm.data.Prefs
 import com.better.alarm.domain.IAlarmsManager
 import com.better.alarm.logger.Logger
 import com.better.alarm.platform.checkPermissions
-import com.better.alarm.plexamp.PlexampController
 import com.better.alarm.ui.main.AlarmsListActivity
 import com.better.alarm.ui.ringtonepicker.getPickedRingtone
 import com.better.alarm.ui.ringtonepicker.showRingtonePicker
@@ -80,7 +79,7 @@ class AlarmDetailsFragment : Fragment() {
 
   private val alarmsListActivity by lazy { activity as AlarmsListActivity }
   private val detailsViewModel: AlarmDetailsViewModel by viewModel()
-  private val plexampController: PlexampController by inject()
+  private val plexApiClient: com.better.alarm.plexamp.PlexApiClient by inject()
 
   val rowHolder: RowHolder by lazy {
     RowHolder(fragmentView.findViewById(R.id.details_list_row_container), -1, prefs.layout())
@@ -336,68 +335,24 @@ class AlarmDetailsFragment : Fragment() {
         .setItems(options) { _, which ->
           when (which) {
             0 -> showRingtonePicker(currentTone, ringtonePickerRequestCode, prefs.defaultRingtone())
-            1 -> showPlexampPickerDialog(currentTone)
+            1 -> {
+              PlexServerSetupDialog.show(
+                  context = requireContext(),
+                  prefs = prefs,
+                  plexApiClient = plexApiClient,
+                  coroutineScope = lifecycleScope,
+              ) { playlistName ->
+                val tone = Alarmtone.Plexamp(playlistName)
+                logger.debug { "Selected Plex tone: $tone" }
+                modify("Plex picker") { prev -> prev.copy(alarmtone = tone, isEnabled = true) }
+              }
+            }
           }
         }
         .show()
   }
 
-  private fun showPlexampPickerDialog(currentTone: Alarmtone) {
-    val context = requireContext()
-    val isInstalled = plexampController.isPlexampInstalled()
 
-    val layout =
-        LinearLayout(context).apply {
-          orientation = LinearLayout.VERTICAL
-          val padding = (16 * resources.displayMetrics.density).toInt()
-          setPadding(padding, padding / 2, padding, padding / 2)
-        }
-
-    val input =
-        EditText(context).apply {
-          hint = getString(R.string.plexamp_playlist_hint)
-          if (currentTone is Alarmtone.Plexamp) {
-            setText(currentTone.playlist)
-            setSelection(text.length)
-          }
-        }
-    layout.addView(input)
-
-    val builder =
-        AlertDialog.Builder(context)
-            .setTitle(R.string.plexamp_picker_title)
-            .setView(layout)
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-              val playlistName = input.text.toString().trim()
-              if (playlistName.isNotEmpty()) {
-                val tone = Alarmtone.Plexamp(playlistName)
-                logger.debug { "Selected Plexamp tone: $tone" }
-                modify("Plexamp picker") { prev -> prev.copy(alarmtone = tone, isEnabled = true) }
-              }
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-
-    if (isInstalled) {
-      builder.setNeutralButton(R.string.plexamp_test_button) { _, _ ->
-        val playlistName = input.text.toString().trim().ifEmpty { "Morning" }
-        plexampController.playPlaylist(playlistName)
-      }
-    } else {
-      val warningView =
-          TextView(context).apply {
-            text = getString(R.string.plexamp_not_installed_warning)
-            setTextColor(android.graphics.Color.GRAY)
-            val topPadding = (8 * resources.displayMetrics.density).toInt()
-            setPadding(0, topPadding, 0, 0)
-          }
-      layout.addView(warningView)
-      builder.setNeutralButton(R.string.plexamp_install_button) { _, _ ->
-        plexampController.openPlexampInPlayStore()
-      }
-    }
-
-    builder.show()
-  }
 
   private fun onCreateTopRowView() =
       rowHolder.apply {

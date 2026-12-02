@@ -1,7 +1,10 @@
 package com.better.alarm
 
 import com.better.alarm.data.Alarmtone
+import com.better.alarm.data.Prefs
 import com.better.alarm.logger.Logger
+import com.better.alarm.plexamp.PlexApiClient
+import com.better.alarm.plexamp.PlexServerConfig
 import com.better.alarm.plexamp.PlexampController
 import com.better.alarm.services.Player
 import com.better.alarm.services.PlexampPlugin
@@ -11,17 +14,30 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import io.reactivex.Observable
+import io.reactivex.schedulers.Schedulers
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 
 class PlexampPluginTest {
   private val controllerMock = mockk<PlexampController>(relaxed = true)
+  private val clientMock = mockk<PlexApiClient>(relaxed = true)
+  private val prefsMock = mockk<Prefs>(relaxed = true)
   private val playerMock = mockk<Player>(relaxed = true)
+
+  init {
+    every { prefsMock.plexServerConfig() } returns PlexServerConfig()
+  }
+
   private val plugin =
       PlexampPlugin(
           log = Logger.create(),
           plexampController = controllerMock,
-          fallbackPlayerFactory = { playerMock },
+          plexApiClient = clientMock,
+          prefs = prefsMock,
+          playerFactory = { playerMock },
+          prealarmVolume = Observable.just(5),
+          fadeInTimeInMillis = Observable.just(1000),
+          scheduler = Schedulers.trampoline(),
       )
 
   @Test
@@ -41,7 +57,7 @@ class PlexampPluginTest {
   }
 
   @Test
-  fun `plexamp alarmtone triggers playback on controller and stops on dispose`() {
+  fun `plexamp alarmtone triggers playback on controller when no direct server configured`() {
     every { controllerMock.playPlaylist("Morning Chill", null) } returns true
 
     val disposable =
@@ -59,7 +75,8 @@ class PlexampPluginTest {
   }
 
   @Test
-  fun `plexamp failure activates fallback player`() {
+  fun `plexamp failure activates fallback player when not installed`() {
+    every { controllerMock.isPlexampInstalled() } returns false
     every { controllerMock.playPlaylist("Broken Playlist", null) } returns false
 
     val disposable =

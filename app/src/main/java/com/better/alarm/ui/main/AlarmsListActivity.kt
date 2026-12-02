@@ -32,6 +32,7 @@ import android.view.MenuItem
 import android.view.View
 import android.view.WindowManager
 import android.widget.TextView
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.commit
 import androidx.lifecycle.lifecycleScope
@@ -98,6 +99,7 @@ class AlarmsListActivity() : AppCompatActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     AlarmApplication.startOnce(application)
     setTheme(dynamicThemeHandler.defaultTheme())
+    enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     viewModel.openDrawerOnCreate = intent?.getBooleanExtra("openDrawerOnCreate", false) ?: false
     val prevVersion = savedInstanceState?.getInt("version", BuildConfig.VERSION_CODE)

@@ -27,6 +27,9 @@ private constructor(
     val longClickDismiss: RxDataStore<Boolean>,
     val theme: RxDataStore<String>,
     val defaultRingtone: RxDataStore<String>,
+    val plexServerUrl: RxDataStore<String>,
+    val plexToken: RxDataStore<String>,
+    val plexServerName: RxDataStore<String>,
 ) {
   fun layout(): Layout {
     return listRowLayout().take(1).blockingFirst()
@@ -44,6 +47,14 @@ private constructor(
 
   fun defaultRingtone(): Alarmtone {
     return Alarmtone.fromString(defaultRingtone.value)
+  }
+
+  fun plexServerConfig(): com.better.alarm.plexamp.PlexServerConfig {
+    return com.better.alarm.plexamp.PlexServerConfig(
+        serverUrl = plexServerUrl.value,
+        plexToken = plexToken.value,
+        serverName = plexServerName.value,
+    )
   }
 
   companion object {
@@ -64,8 +75,15 @@ private constructor(
           theme = factory.stringDataStore(KEY_THEME, "deusex"),
           defaultRingtone =
               factory.stringDataStore(KEY_DEFAULT_RINGTONE, Alarmtone.SystemDefault.asString()),
+          plexServerUrl = factory.stringDataStore(KEY_PLEX_SERVER_URL, ""),
+          plexToken = factory.stringDataStore(KEY_PLEX_TOKEN, ""),
+          plexServerName = factory.stringDataStore(KEY_PLEX_SERVER_NAME, ""),
       )
     }
+
+    const val KEY_PLEX_SERVER_URL = "plex_server_url"
+    const val KEY_PLEX_TOKEN = "plex_token"
+    const val KEY_PLEX_SERVER_NAME = "plex_server_name"
 
     const val KEY_THEME = "ui_theme"
     const val KEY_VIBRATE = "vibrate"

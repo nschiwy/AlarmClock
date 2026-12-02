@@ -23,6 +23,7 @@ import com.better.alarm.notifications.notificationBuilder
 import com.better.alarm.platform.WakeLockManager
 import com.better.alarm.platform.Wakelocks
 import com.better.alarm.platform.oreo
+import com.better.alarm.plexamp.PlexApiClient
 import com.better.alarm.plexamp.PlexampController
 import com.better.alarm.receivers.Intents
 import io.reactivex.Observable
@@ -84,7 +85,12 @@ class AlertServiceWrapper : Service() {
         PlexampPlugin(
             log = logger("AlertService"),
             plexampController = get(),
-            fallbackPlayerFactory = { PlayerWrapper(get(), get(), logger("AlertService")) },
+            plexApiClient = get(),
+            prefs = get(),
+            playerFactory = { PlayerWrapper(get(), get(), logger("AlertService")) },
+            prealarmVolume = get<Prefs>().preAlarmVolume.observe(),
+            fadeInTimeInMillis = get<Prefs>().fadeInTimeInSeconds.observe().map { it * 1000 },
+            scheduler = get(),
         )
       }
 
@@ -161,6 +167,7 @@ class AlertServiceWrapper : Service() {
                     factory<Context> { this@AlertServiceWrapper }
                     factory { GlobalContext.get().get<NotificationManager>() }
                     factory { GlobalContext.get().get<Prefs>() }
+                    factory { GlobalContext.get().get<PlexApiClient>() }
                     factory { GlobalContext.get().get<Scheduler>() }
                     factory { GlobalContext.get().get<Vibrator>() }
                     factory { GlobalContext.get().get<Resources>() }

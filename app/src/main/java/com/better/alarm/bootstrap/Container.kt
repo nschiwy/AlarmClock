@@ -139,6 +139,7 @@ fun startKoin(context: Context): Koin {
     factory { get<Context>().getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     factory { get<Context>().resources }
     single { PlexampController(get(), logger("PlexampController")) }
+    single { com.better.alarm.plexamp.PlexApiClient(logger("PlexApiClient")) }
 
     factory(named("volumePreferenceDemo")) {
       KlaxonPlugin(

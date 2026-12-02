@@ -2,18 +2,38 @@ package com.better.alarm.services
 
 import com.better.alarm.R
 import com.better.alarm.data.Alarmtone
+import com.better.alarm.data.Prefs
 import com.better.alarm.logger.Logger
+import com.better.alarm.plexamp.PlexApiClient
 import com.better.alarm.plexamp.PlexampController
 import io.reactivex.Observable
+import io.reactivex.Scheduler
+import io.reactivex.disposables.CompositeDisposable
 import io.reactivex.disposables.Disposable
 import io.reactivex.disposables.Disposables
+import io.reactivex.functions.BiFunction
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
 
 class PlexampPlugin(
     private val log: Logger,
     private val plexampController: PlexampController,
-    private val fallbackPlayerFactory: () -> Player,
+    private val plexApiClient: PlexApiClient,
+    private val prefs: Prefs,
+    private val playerFactory: () -> Player,
+    private val prealarmVolume: Observable<Int>,
+    private val fadeInTimeInMillis: Observable<Int>,
+    private val scheduler: Scheduler,
 ) : AlertPlugin {
+  companion object {
+    private const val FAST_FADE_IN_TIME = 5000
+    private const val FADE_IN_STEPS = 100
+    private const val SILENT = 0f
+  }
+
+  private var player: Player? = null
   private var fallbackPlayer: Player? = null
+  private var disposable = Disposables.empty()
 
   override fun go(
       alarm: PluginAlarmData,
@@ -26,17 +46,59 @@ class PlexampPlugin(
     }
 
     log.debug { "[PlexampPlugin] go with playlist '${tone.playlist}' (prealarm: $prealarm)" }
-    var started = false
-    try {
-      started = plexampController.playPlaylist(tone.playlist, tone.playlistUri)
-    } catch (e: Exception) {
-      log.error { "[PlexampPlugin] Failed to launch Plexamp: $e" }
+    var startedInAppStream = false
+    val config = prefs.plexServerConfig()
+
+    if (config.isValid) {
+      try {
+        log.debug { "[PlexampPlugin] Direct PMS configured (${config.serverUrl}), fetching track stream URL" }
+        val tracksResult = runBlocking {
+          plexApiClient.fetchPlaylistTrackUrls(config.serverUrl, config.plexToken, tone.playlist)
+        }
+
+        val trackUrls = tracksResult.getOrNull()
+        if (!trackUrls.isNullOrEmpty()) {
+          val streamUrl = trackUrls.first()
+          log.debug { "[PlexampPlugin] Starting native in-app stream: $streamUrl" }
+          player = playerFactory().apply {
+            setPerceivedVolume(0f)
+            setDataSource(streamUrl)
+            startAlarm()
+          }
+          startedInAppStream = true
+        }
+      } catch (e: Exception) {
+        log.error { "[PlexampPlugin] Failed native in-app Plex stream: $e" }
+      }
     }
 
-    if (!started) {
-      log.warning { "[PlexampPlugin] Plexamp could not be started, activating fallback player" }
+    if (startedInAppStream) {
+      val volume: Observable<Float> =
+          targetVolume.switchMap { vol ->
+            when (vol) {
+              TargetVolume.MUTED -> Observable.just(SILENT)
+              TargetVolume.FADED_IN -> fadeInSlow(prealarm)
+              TargetVolume.FADED_IN_FAST -> fadeIn(FAST_FADE_IN_TIME, prealarm)
+            }
+          }
+
+      val volumeSub = volume.subscribe { currentVolume -> player?.setPerceivedVolume(currentVolume) }
+      disposable = CompositeDisposable(volumeSub, Disposables.fromAction { player?.stopAndCleanup() })
+      return disposable
+    }
+
+    // Fallback: if in-app stream wasn't configured or failed, try launching Plexamp app or fallback ring
+    var startedExternal = false
+    try {
+      startedExternal = plexampController.playPlaylist(tone.playlist, tone.playlistUri)
+    } catch (e: Exception) {
+      log.error { "[PlexampPlugin] Failed to launch external Plexamp app: $e" }
+    }
+
+    if (!startedExternal && !plexampController.isPlexampInstalled()) {
+      log.warning { "[PlexampPlugin] Plexamp is not installed, activating fallback player" }
       fallbackPlayer =
-          fallbackPlayerFactory().apply {
+          playerFactory().apply {
             try {
               reset()
               setDataSourceFromResource(R.raw.fallbackring)
@@ -56,6 +118,49 @@ class PlexampPlugin(
       } finally {
         fallbackPlayer = null
       }
+    }
+  }
+
+  private fun fadeInSlow(prealarm: Boolean) =
+      fadeInTimeInMillis.firstOrError().flatMapObservable { fadeIn(it, prealarm) }
+
+  private fun observeVolume(prealarm: Boolean): Observable<Float> {
+    val maxVolume = 11
+    return if (!prealarm) Observable.just(1f)
+    else
+      prealarmVolume.map {
+        it.plus(1)
+            .coerceAtMost(maxVolume)
+            .toFloat()
+            .div(maxVolume)
+            .div(2)
+      }
+  }
+
+  private fun fadeIn(time: Int, prealarm: Boolean): Observable<Float> {
+    val fadeInTime: Long = time.toLong()
+    val fadeInStep: Long = fadeInTime / FADE_IN_STEPS
+
+    val fadeIn =
+        Observable.interval(fadeInStep, TimeUnit.MILLISECONDS, scheduler)
+            .map { it * fadeInStep }
+            .takeWhile { it <= fadeInTime }
+            .map { elapsed -> elapsed.toFloat() / fadeInTime }
+            .map { fraction -> fraction * fraction }
+
+    return Observable.combineLatest(
+        observeVolume(prealarm),
+        fadeIn,
+        BiFunction<Float, Float, Float> { targetVolume, fadePercentage ->
+          fadePercentage * targetVolume
+        })
+  }
+
+  private fun Player.stopAndCleanup() {
+    try {
+      stop()
+    } finally {
+      player = null
     }
   }
 }

@@ -22,6 +22,7 @@ import android.content.pm.ActivityInfo;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
+import androidx.activity.EdgeToEdge;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import com.better.alarm.R;
@@ -39,6 +40,7 @@ public class SettingsActivity extends AppCompatActivity {
   public void onCreate(@Nullable Bundle savedInstanceState) {
     AlarmApplication.startOnce(getApplication());
     setTheme(dynamicThemeHandler.defaultTheme());
+    androidx.activity.EdgeToEdge.enable(this);
     super.onCreate(savedInstanceState);
     setContentView(R.layout.settings_activity);
     if (!getResources().getBoolean(R.bool.isTablet)) {

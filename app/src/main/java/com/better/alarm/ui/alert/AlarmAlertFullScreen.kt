@@ -25,6 +25,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.TextView
+import androidx.activity.enableEdgeToEdge
 import androidx.fragment.app.FragmentActivity
 import com.better.alarm.R
 import com.better.alarm.bootstrap.AlarmApplication
@@ -66,6 +67,7 @@ class AlarmAlertFullScreen : FragmentActivity() {
   override fun onCreate(icicle: Bundle?) {
     AlarmApplication.startOnce(application)
     setTheme(dynamicThemeHandler.alertTheme())
+    enableEdgeToEdge()
     super.onCreate(icicle)
     requestedOrientation =
         when {

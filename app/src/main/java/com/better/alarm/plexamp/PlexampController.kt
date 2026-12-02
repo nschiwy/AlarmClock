@@ -1,5 +1,6 @@
 package com.better.alarm.plexamp
 
+import android.app.PendingIntent
 import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
@@ -58,12 +59,36 @@ class PlexampController(
             }
           }
 
-      context.startActivity(intent)
+      try {
+        context.startActivity(intent)
+      } catch (e: Exception) {
+        log.debug { "Direct startActivity failed, using PendingIntent: $e" }
+        val pendingIntent =
+            PendingIntent.getActivity(
+                context,
+                0,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        val options = android.app.ActivityOptions.makeBasic()
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+          if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            options.setPendingIntentBackgroundActivityLaunchAllowed(true)
+          }
+          pendingIntent.send(context, 0, null, null, null, null, options.toBundle())
+        } else {
+          pendingIntent.send()
+        }
+      }
       true
     } catch (e: Exception) {
       log.error { "Failed to start Plexamp: $e" }
       false
     }
+  }
+
+  fun playPlaylistInBackground(playlist: String, playlistUri: String? = null): Boolean {
+    return playPlaylist(playlist, playlistUri)
   }
 
   fun stopPlayback() {

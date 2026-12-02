@@ -94,6 +94,12 @@ class NotificationsPlugin(
       logger.debug { "nm.notify() for ${alarm.id}" }
       nm.notify(index + OFFSET, notification)
     }
+
+    try {
+      mContext.startActivity(notify.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (e: Exception) {
+      logger.error { "Failed to launch AlarmAlertFullScreen: $e" }
+    }
   }
 
   fun cancel(index: Int) {
