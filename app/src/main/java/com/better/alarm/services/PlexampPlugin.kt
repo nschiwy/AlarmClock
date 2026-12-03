@@ -51,21 +51,24 @@ class PlexampPlugin(
 
     if (config.isValid) {
       try {
-        log.debug { "[PlexampPlugin] Direct PMS configured (${config.serverUrl}), fetching track stream URL" }
+        log.debug { "[PlexampPlugin] Plex PMS configured (${config.serverUrl}), candidate URLs: ${config.candidateUrls}" }
         val tracksResult = runBlocking {
-          plexApiClient.fetchPlaylistTrackUrls(config.serverUrl, config.plexToken, tone.playlist)
+          plexApiClient.fetchPlaylistTrackUrlsWithFallback(config, tone.playlist)
         }
 
-        val trackUrls = tracksResult.getOrNull()
-        if (!trackUrls.isNullOrEmpty()) {
+        val (workingUrl, trackUrls) = tracksResult.getOrNull() ?: Pair(null, null)
+        if (!workingUrl.isNullOrEmpty() && !trackUrls.isNullOrEmpty()) {
+          prefs.plexServerUrl.value = workingUrl
           val streamUrl = trackUrls.random()
-          log.debug { "[PlexampPlugin] Starting native in-app stream: $streamUrl" }
+          log.debug { "[PlexampPlugin] Starting native in-app stream from $workingUrl: $streamUrl" }
           player = playerFactory().apply {
             setPerceivedVolume(0f)
             setDataSource(streamUrl)
             startAlarm()
           }
           startedInAppStream = true
+        } else {
+          log.warning { "[PlexampPlugin] fetchPlaylistTrackUrlsWithFallback returned no tracks for playlist '${tone.playlist}'" }
         }
       } catch (e: Exception) {
         log.error { "[PlexampPlugin] Failed native in-app Plex stream: $e" }
@@ -87,27 +90,24 @@ class PlexampPlugin(
       return disposable
     }
 
-    // Fallback: if in-app stream wasn't configured or failed, try launching Plexamp app or fallback ring
-    var startedExternal = false
+    // Fallback: if in-app stream wasn't configured or failed, play fallback alarm sound so user is guaranteed to hear alarm!
+    log.warning { "[PlexampPlugin] Plex stream failed or unavailable, activating fallback player" }
+    fallbackPlayer =
+        playerFactory().apply {
+          try {
+            reset()
+            setDataSourceFromResource(R.raw.fallbackring)
+            setPerceivedVolume(1.0f)
+            startAlarm()
+          } catch (e: Exception) {
+            log.error { "[PlexampPlugin] Fallback player failed: $e" }
+          }
+        }
+
     try {
-      startedExternal = plexampController.playPlaylist(tone.playlist, tone.playlistUri)
+      plexampController.playPlaylist(tone.playlist, tone.playlistUri)
     } catch (e: Exception) {
       log.error { "[PlexampPlugin] Failed to launch external Plexamp app: $e" }
-    }
-
-    if (!startedExternal && !plexampController.isPlexampInstalled()) {
-      log.warning { "[PlexampPlugin] Plexamp is not installed, activating fallback player" }
-      fallbackPlayer =
-          playerFactory().apply {
-            try {
-              reset()
-              setDataSourceFromResource(R.raw.fallbackring)
-              setPerceivedVolume(1.0f)
-              startAlarm()
-            } catch (e: Exception) {
-              log.error { "[PlexampPlugin] Fallback player failed: $e" }
-            }
-          }
     }
 
     return Disposables.fromAction {

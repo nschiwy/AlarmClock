@@ -43,6 +43,19 @@ object NotificationSettings {
     startActivity(intent)
   }
 
+  @TargetApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+  fun Context.openFullScreenIntentSettings() {
+    runCatching {
+      startActivity(
+          Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
+            data = Uri.parse("package:$packageName")
+          }
+      )
+    }.onFailure {
+      openAppNotificationSettings()
+    }
+  }
+
   fun checkNotificationPermissionsAndSettings(activity: Activity) =
       with(activity) {
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -68,6 +81,14 @@ object NotificationSettings {
               title = R.string.alert_notifications_title,
               message = R.string.alert_notifications_turned_off,
               function = { context.openAppNotificationSettings() },
+          )
+        }
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+            !notifications.canUseFullScreenIntent() -> {
+          showOkButtonDialog(
+              title = R.string.alert_permission_full_screen_intent_title,
+              message = R.string.alert_permission_full_screen_intent_text,
+              function = { context.openFullScreenIntentSettings() },
           )
         }
         notifications.getNotificationChannel(CHANNEL_ID_HIGH_PRIO).importance <

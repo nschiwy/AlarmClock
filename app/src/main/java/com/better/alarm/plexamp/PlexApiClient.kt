@@ -97,25 +97,26 @@ class PlexApiClient(private val log: Logger) {
   suspend fun fetchPlaylistTrackUrls(
       serverUrl: String,
       token: String,
-      playlistName: String
+      playlistName: String,
+      timeoutMs: Int = 8000
   ): Result<List<String>> =
       withContext(Dispatchers.IO) {
         runCatching {
-          val playlistsResult = fetchPlaylists(serverUrl, token)
+          val cleanUrl = sanitizeUrl(serverUrl)
+          val playlistsResult = fetchPlaylists(cleanUrl, token, timeoutMs)
           val playlists = playlistsResult.getOrThrow()
           val matchedPlaylist =
               playlists.firstOrNull { it.title.equals(playlistName, ignoreCase = true) }
                   ?: playlists.firstOrNull()
                   ?: throw IllegalArgumentException("Playlist '$playlistName' not found")
 
-          val cleanUrl = sanitizeUrl(serverUrl)
           val itemsPath = if (matchedPlaylist.key.endsWith("/items")) matchedPlaylist.key else "${matchedPlaylist.key}/items"
           val itemsUrl = "$cleanUrl$itemsPath?X-Plex-Token=$token"
           log.debug { "Fetching tracks for playlist '${matchedPlaylist.title}' from $itemsUrl" }
 
           val connection = (URL(itemsUrl).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 8000
-            readTimeout = 8000
+            connectTimeout = timeoutMs
+            readTimeout = timeoutMs
             requestMethod = "GET"
             setRequestProperty("Accept", "application/xml")
           }
@@ -126,14 +127,100 @@ class PlexApiClient(private val log: Logger) {
             if (trackPartKeys.isEmpty()) {
               throw IllegalStateException("Playlist is empty")
             }
-            val httpBaseUrl = toHttpDirectUrl(cleanUrl)
-            trackPartKeys.map { partKey -> "$httpBaseUrl$partKey?X-Plex-Token=$token" }
+            trackPartKeys.map { partKey -> "$cleanUrl$partKey?X-Plex-Token=$token" }
           } else {
             val code = connection.responseCode
             connection.disconnect()
             throw IllegalStateException("Failed to fetch tracks: HTTP $code")
           }
         }
+      }
+
+  suspend fun fetchPlaylistTrackUrlsWithFallback(
+      config: PlexServerConfig,
+      playlistName: String
+  ): Result<Pair<String, List<String>>> =
+      withContext(Dispatchers.IO) {
+        val candidateUrls = mutableListOf<String>()
+
+        if (config.serverUrl.isNotBlank()) {
+          candidateUrls.add(config.serverUrl)
+        }
+        candidateUrls.addAll(config.candidateUrls)
+
+        val expandedCandidates = mutableListOf<String>()
+        for (conn in candidateUrls) {
+          expandedCandidates.add(conn)
+          val match = Regex("""https?://(\d+-\d+-\d+-\d+)\.[a-f0-9]+\.plex\.direct:(\d+)""").find(conn)
+          if (match != null) {
+            val ip = match.groupValues[1].replace("-", ".")
+            val port = match.groupValues[2]
+            expandedCandidates.add("http://$ip:$port")
+            expandedCandidates.add("https://$ip:$port")
+          }
+        }
+
+        val uniqueCandidates = expandedCandidates.map { sanitizeUrl(it) }.distinct()
+        log.debug { "Testing Plex candidate URLs for '$playlistName': $uniqueCandidates" }
+
+        var lastError: Exception? = null
+        for (url in uniqueCandidates) {
+          log.debug { "Attempting Plex connection candidate: $url" }
+          val tracksResult = fetchPlaylistTrackUrls(url, config.plexToken, playlistName, timeoutMs = 3000)
+          if (tracksResult.isSuccess) {
+            val trackUrls = tracksResult.getOrThrow()
+            log.debug { "Successfully fetched tracks using candidate URL: $url (${trackUrls.size} tracks)" }
+            return@withContext Result.success(Pair(url, trackUrls))
+          } else {
+            val err = tracksResult.exceptionOrNull() as? Exception
+            log.debug { "Candidate URL $url failed: ${err?.message}" }
+            lastError = err
+          }
+        }
+
+        if (config.plexToken.isNotBlank()) {
+          log.debug { "All cached candidate URLs failed. Attempting fresh server discovery via plex.tv..." }
+          val plexTvResult = fetchPlexTvServers(config.plexToken)
+          val discoveredServers = plexTvResult.getOrNull()
+          if (!discoveredServers.isNullOrEmpty()) {
+            val matchedServer = if (config.serverName.isNotBlank()) {
+              discoveredServers.firstOrNull { it.name.equals(config.serverName, ignoreCase = true) }
+                  ?: discoveredServers.first()
+            } else {
+              discoveredServers.first()
+            }
+
+            val freshConnections = matchedServer.connections.ifEmpty { listOf(matchedServer.publicAddress) }
+            val tokenToUse = matchedServer.accessToken.ifEmpty { config.plexToken }
+
+            val freshExpanded = mutableListOf<String>()
+            for (conn in freshConnections) {
+              freshExpanded.add(conn)
+              val match = Regex("""https?://(\d+-\d+-\d+-\d+)\.[a-f0-9]+\.plex\.direct:(\d+)""").find(conn)
+              if (match != null) {
+                val ip = match.groupValues[1].replace("-", ".")
+                val port = match.groupValues[2]
+                freshExpanded.add("http://$ip:$port")
+                freshExpanded.add("https://$ip:$port")
+              }
+            }
+
+            for (url in freshExpanded.map { sanitizeUrl(it) }.distinct()) {
+              if (uniqueCandidates.contains(url)) continue
+              log.debug { "Attempting fresh plex.tv candidate URL: $url" }
+              val tracksResult = fetchPlaylistTrackUrls(url, tokenToUse, playlistName, timeoutMs = 3000)
+              if (tracksResult.isSuccess) {
+                val trackUrls = tracksResult.getOrThrow()
+                log.debug { "Successfully fetched tracks using fresh plex.tv candidate URL: $url (${trackUrls.size} tracks)" }
+                return@withContext Result.success(Pair(url, trackUrls))
+              } else {
+                lastError = tracksResult.exceptionOrNull() as? Exception
+              }
+            }
+          }
+        }
+
+        Result.failure(lastError ?: IllegalStateException("Could not connect to any Plex server URL"))
       }
 
   suspend fun createPlexTvPin(clientIdentifier: String): Result<PlexPinResponse> =

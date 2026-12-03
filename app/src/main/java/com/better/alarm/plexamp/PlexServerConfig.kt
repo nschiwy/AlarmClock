@@ -13,9 +13,10 @@ data class PlexServerConfig(
     val serverUrl: String = "",
     val plexToken: String = "",
     val serverName: String = "",
+    val candidateUrls: List<String> = emptyList(),
 ) {
   val isValid: Boolean
-    get() = serverUrl.isNotBlank() && plexToken.isNotBlank()
+    get() = (serverUrl.isNotBlank() || candidateUrls.isNotEmpty()) && plexToken.isNotBlank()
 }
 
 data class PlexPlaylist(

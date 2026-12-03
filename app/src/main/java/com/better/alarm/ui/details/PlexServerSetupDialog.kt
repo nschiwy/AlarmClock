@@ -192,12 +192,12 @@ object PlexServerSetupDialog {
         statusText.setTextColor(Color.GRAY)
 
         coroutineScope.launch {
-          val serverUrl = prefs.plexServerUrl.value
-          val token = prefs.plexToken.value
-          val trackResult = plexApiClient.fetchPlaylistTrackUrls(serverUrl, token, selectedPlaylist)
+          val config = prefs.plexServerConfig()
+          val trackResult = plexApiClient.fetchPlaylistTrackUrlsWithFallback(config, selectedPlaylist)
           withContext(Dispatchers.Main) {
-            val trackUrls = trackResult.getOrNull()
-            if (!trackUrls.isNullOrEmpty()) {
+            val (workingUrl, trackUrls) = trackResult.getOrNull() ?: Pair(null, null)
+            if (!workingUrl.isNullOrEmpty() && !trackUrls.isNullOrEmpty()) {
+              prefs.plexServerUrl.value = workingUrl
               val streamUrl = trackUrls.random()
               statusText.text = "Streaming '$selectedPlaylist' inside app..."
               statusText.setTextColor(Color.GREEN)
@@ -230,6 +230,7 @@ object PlexServerSetupDialog {
                 prefs.plexServerUrl.value = workingUrl
                 prefs.plexToken.value = targetToken
                 prefs.plexServerName.value = serverName
+                prefs.plexServerCandidateUrls.value = connections.joinToString(",")
 
                 if (playlists.isNotEmpty()) {
                   statusText.text = "Connected to '$serverName'! ${playlists.size} playlists found."

@@ -57,7 +57,7 @@ class PlexampPluginTest {
   }
 
   @Test
-  fun `plexamp alarmtone triggers playback on controller when no direct server configured`() {
+  fun `plexamp alarmtone triggers fallback player and controller when no direct server configured`() {
     every { controllerMock.playPlaylist("Morning Chill", null) } returns true
 
     val disposable =
@@ -68,7 +68,8 @@ class PlexampPluginTest {
         )
 
     verify { controllerMock.playPlaylist("Morning Chill", null) }
-    verify(exactly = 0) { playerMock.startAlarm() }
+    verify { playerMock.setDataSourceFromResource(R.raw.fallbackring) }
+    verify { playerMock.startAlarm() }
 
     disposable.dispose()
     verify { controllerMock.stopPlayback() }
@@ -109,9 +110,10 @@ class PlexampPluginTest {
 
   @Test
   fun `plexamp direct server configured picks random track url from playlist`() {
-    every { prefsMock.plexServerConfig() } returns PlexServerConfig(serverUrl = "http://localhost:32400", plexToken = "token")
-    io.mockk.coEvery { clientMock.fetchPlaylistTrackUrls("http://localhost:32400", "token", "Morning Chill") } returns
-        Result.success(listOf("http://url1", "http://url2", "http://url3"))
+    val config = PlexServerConfig(serverUrl = "http://localhost:32400", plexToken = "token")
+    every { prefsMock.plexServerConfig() } returns config
+    io.mockk.coEvery { clientMock.fetchPlaylistTrackUrlsWithFallback(config, "Morning Chill") } returns
+        Result.success(Pair("http://localhost:32400", listOf("http://url1", "http://url2", "http://url3")))
 
     val disposable =
         plugin.go(
@@ -120,7 +122,7 @@ class PlexampPluginTest {
             Observable.just(TargetVolume.FADED_IN),
         )
 
-    io.mockk.coVerify { clientMock.fetchPlaylistTrackUrls("http://localhost:32400", "token", "Morning Chill") }
+    io.mockk.coVerify { clientMock.fetchPlaylistTrackUrlsWithFallback(config, "Morning Chill") }
     verify { playerMock.setDataSource(any()) }
     verify { playerMock.startAlarm() }
 

@@ -16,5 +16,8 @@ class PlexApiClientTest {
 
     val validConfig = PlexServerConfig(serverUrl = "http://192.168.1.100:32400", plexToken = "abc123token")
     assertThat(validConfig.isValid).isTrue()
+
+    val candidateConfig = PlexServerConfig(serverUrl = "", plexToken = "abc123token", candidateUrls = listOf("http://192.168.1.100:32400"))
+    assertThat(candidateConfig.isValid).isTrue()
   }
 }

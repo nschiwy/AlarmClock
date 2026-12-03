@@ -30,6 +30,7 @@ private constructor(
     val plexServerUrl: RxDataStore<String>,
     val plexToken: RxDataStore<String>,
     val plexServerName: RxDataStore<String>,
+    val plexServerCandidateUrls: RxDataStore<String>,
 ) {
   fun layout(): Layout {
     return listRowLayout().take(1).blockingFirst()
@@ -50,10 +51,16 @@ private constructor(
   }
 
   fun plexServerConfig(): com.better.alarm.plexamp.PlexServerConfig {
+    val candidates =
+        plexServerCandidateUrls.value
+            .split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
     return com.better.alarm.plexamp.PlexServerConfig(
         serverUrl = plexServerUrl.value,
         plexToken = plexToken.value,
         serverName = plexServerName.value,
+        candidateUrls = candidates,
     )
   }
 
@@ -78,12 +85,14 @@ private constructor(
           plexServerUrl = factory.stringDataStore(KEY_PLEX_SERVER_URL, ""),
           plexToken = factory.stringDataStore(KEY_PLEX_TOKEN, ""),
           plexServerName = factory.stringDataStore(KEY_PLEX_SERVER_NAME, ""),
+          plexServerCandidateUrls = factory.stringDataStore(KEY_PLEX_SERVER_CANDIDATE_URLS, ""),
       )
     }
 
     const val KEY_PLEX_SERVER_URL = "plex_server_url"
     const val KEY_PLEX_TOKEN = "plex_token"
     const val KEY_PLEX_SERVER_NAME = "plex_server_name"
+    const val KEY_PLEX_SERVER_CANDIDATE_URLS = "plex_server_candidate_urls"
 
     const val KEY_THEME = "ui_theme"
     const val KEY_VIBRATE = "vibrate"
