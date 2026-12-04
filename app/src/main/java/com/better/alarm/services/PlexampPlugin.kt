@@ -3,6 +3,7 @@ package com.better.alarm.services
 import com.better.alarm.R
 import com.better.alarm.data.Alarmtone
 import com.better.alarm.data.Prefs
+import com.better.alarm.data.ringtoneManagerUri
 import com.better.alarm.logger.Logger
 import com.better.alarm.plexamp.PlexApiClient
 import com.better.alarm.plexamp.PlexampController
@@ -96,6 +97,18 @@ class PlexampPlugin(
         playerFactory().apply {
           try {
             reset()
+            val defaultToneUri = prefs.defaultRingtone().ringtoneManagerUri()
+            if (defaultToneUri != null) {
+              try {
+                setDataSource(defaultToneUri)
+                setPerceivedVolume(1.0f)
+                startAlarm()
+                return@apply
+              } catch (e: Exception) {
+                log.warning { "[PlexampPlugin] Default ringtone playback failed: $e, falling back to raw resource" }
+                reset()
+              }
+            }
             setDataSourceFromResource(R.raw.fallbackring)
             setPerceivedVolume(1.0f)
             startAlarm()

@@ -57,8 +57,9 @@ class PlexampPluginTest {
   }
 
   @Test
-  fun `plexamp alarmtone triggers fallback player and controller when no direct server configured`() {
+  fun `plexamp alarmtone triggers fallback player with app default ringtone when no direct server configured`() {
     every { controllerMock.playPlaylist("Morning Chill", null) } returns true
+    every { prefsMock.defaultRingtone() } returns Alarmtone.Default
 
     val disposable =
         plugin.go(
@@ -68,7 +69,7 @@ class PlexampPluginTest {
         )
 
     verify { controllerMock.playPlaylist("Morning Chill", null) }
-    verify { playerMock.setDataSourceFromResource(R.raw.fallbackring) }
+    verify { playerMock.setDataSource(Alarmtone.defaultAlarmAlertUri) }
     verify { playerMock.startAlarm() }
 
     disposable.dispose()
@@ -76,9 +77,11 @@ class PlexampPluginTest {
   }
 
   @Test
-  fun `plexamp failure activates fallback player when not installed`() {
+  fun `plexamp failure uses raw fallback ringtone if default ringtone fails`() {
     every { controllerMock.isPlexampInstalled() } returns false
     every { controllerMock.playPlaylist("Broken Playlist", null) } returns false
+    every { prefsMock.defaultRingtone() } returns Alarmtone.Default
+    every { playerMock.setDataSource(any()) } throws RuntimeException("Default ringtone unplayable")
 
     val disposable =
         plugin.go(

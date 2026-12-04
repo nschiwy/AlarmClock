@@ -68,9 +68,11 @@
              but full-screen so that it can turn the display on. -->
         <activity
             android:name=".ui.alert.AlarmAlertFullScreen"
-            android:configChanges="orientation|keyboardHidden|keyboard|navigation"
+            android:configChanges="orientation|keyboardHidden|keyboard|navigation|screenSize|smallestScreenSize|screenLayout|density"
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
             android:taskAffinity=""
             android:theme="@style/DefaultDarkTheme" />
 
