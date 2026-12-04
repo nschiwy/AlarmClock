@@ -141,6 +141,31 @@ object PlexServerSetupDialog {
     var discoveredServers = listOf<PlexServerResource>()
     var fetchedPlaylists = listOf<PlexPlaylist>()
 
+    val cachedTitlesString = prefs.plexCachedPlaylists.value
+    val lastPlaylistName = prefs.plexLastPlaylist.value
+
+    if (cachedTitlesString.isNotBlank()) {
+      val cachedTitles = cachedTitlesString.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+      if (cachedTitles.isNotEmpty()) {
+        fetchedPlaylists = cachedTitles.map { PlexPlaylist(title = it, key = "") }
+        val adapter = ArrayAdapter(
+            context,
+            android.R.layout.simple_spinner_item,
+            cachedTitles
+        ).apply {
+          setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        playlistSpinner.adapter = adapter
+        val selectedIdx = cachedTitles.indexOfFirst { it.equals(lastPlaylistName, ignoreCase = true) }.coerceAtLeast(0)
+        playlistSpinner.setSelection(selectedIdx)
+        playlistLabel.visibility = View.VISIBLE
+        playlistSpinner.visibility = View.VISIBLE
+        previewBtn.visibility = View.VISIBLE
+        statusText.text = "Loaded ${cachedTitles.size} cached playlists."
+        statusText.setTextColor(Color.GRAY)
+      }
+    }
+
     fun updateFieldsForMode(isDirect: Boolean) {
       if (isDirect) {
         serverUrlInput.visibility = View.VISIBLE
@@ -233,17 +258,21 @@ object PlexServerSetupDialog {
                 prefs.plexServerCandidateUrls.value = connections.joinToString(",")
 
                 if (playlists.isNotEmpty()) {
+                  val playlistTitles = playlists.map { it.title }
+                  prefs.plexCachedPlaylists.value = playlistTitles.joinToString(",")
                   statusText.text = "Connected to '$serverName'! ${playlists.size} playlists found."
                   statusText.setTextColor(Color.GREEN)
 
                   val adapter = ArrayAdapter(
                       context,
                       android.R.layout.simple_spinner_item,
-                      playlists.map { it.title }
+                      playlistTitles
                   ).apply {
                     setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
                   }
                   playlistSpinner.adapter = adapter
+                  val selectedIdx = playlistTitles.indexOfFirst { it.equals(prefs.plexLastPlaylist.value, ignoreCase = true) }.coerceAtLeast(0)
+                  playlistSpinner.setSelection(selectedIdx)
                   playlistLabel.visibility = View.VISIBLE
                   playlistSpinner.visibility = View.VISIBLE
                   previewBtn.visibility = View.VISIBLE
@@ -452,6 +481,7 @@ object PlexServerSetupDialog {
       }
 
       if (selectedPlaylist.isNotEmpty()) {
+        prefs.plexLastPlaylist.value = selectedPlaylist
         onPlaylistSelected(selectedPlaylist)
         dialog.dismiss()
       } else {

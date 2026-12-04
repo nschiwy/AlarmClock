@@ -31,6 +31,8 @@ private constructor(
     val plexToken: RxDataStore<String>,
     val plexServerName: RxDataStore<String>,
     val plexServerCandidateUrls: RxDataStore<String>,
+    val plexLastPlaylist: RxDataStore<String>,
+    val plexCachedPlaylists: RxDataStore<String>,
 ) {
   fun layout(): Layout {
     return listRowLayout().take(1).blockingFirst()
@@ -86,6 +88,8 @@ private constructor(
           plexToken = factory.stringDataStore(KEY_PLEX_TOKEN, ""),
           plexServerName = factory.stringDataStore(KEY_PLEX_SERVER_NAME, ""),
           plexServerCandidateUrls = factory.stringDataStore(KEY_PLEX_SERVER_CANDIDATE_URLS, ""),
+          plexLastPlaylist = factory.stringDataStore(KEY_PLEX_LAST_PLAYLIST, ""),
+          plexCachedPlaylists = factory.stringDataStore(KEY_PLEX_CACHED_PLAYLISTS, ""),
       )
     }
 
@@ -93,6 +97,8 @@ private constructor(
     const val KEY_PLEX_TOKEN = "plex_token"
     const val KEY_PLEX_SERVER_NAME = "plex_server_name"
     const val KEY_PLEX_SERVER_CANDIDATE_URLS = "plex_server_candidate_urls"
+    const val KEY_PLEX_LAST_PLAYLIST = "plex_last_playlist"
+    const val KEY_PLEX_CACHED_PLAYLISTS = "plex_cached_playlists"
 
     const val KEY_THEME = "ui_theme"
     const val KEY_VIBRATE = "vibrate"
