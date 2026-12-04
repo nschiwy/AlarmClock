@@ -124,6 +124,9 @@ class AlarmAlertFullScreen : FragmentActivity() {
             WindowManager.LayoutParams.FLAG_ALLOW_LOCK_WHILE_SCREEN_ON or
             WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
             WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+    window.attributes = window.attributes.apply {
+      screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL
+    }
   }
 
   private fun setTitle() {
@@ -198,12 +201,38 @@ class AlarmAlertFullScreen : FragmentActivity() {
   private val isSnoozeEnabled: Boolean
     get() = sp.snoozeDuration.value != -1
 
+  @Suppress("DEPRECATION")
+  private var screenWakeLock: android.os.PowerManager.WakeLock? = null
+
+  private fun acquireScreenWakeLock() {
+    if (screenWakeLock?.isHeld != true) {
+      val pm = getSystemService(POWER_SERVICE) as? android.os.PowerManager
+      screenWakeLock = pm?.newWakeLock(
+          android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or
+              android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP or
+              android.os.PowerManager.ON_AFTER_RELEASE,
+          "SimpleAlarmClock:AlarmAlertFullScreen"
+      )?.apply {
+        acquire(10 * 60 * 1000L)
+      }
+    }
+  }
+
+  private fun releaseScreenWakeLock() {
+    if (screenWakeLock?.isHeld == true) {
+      runCatching { screenWakeLock?.release() }
+    }
+    screenWakeLock = null
+  }
+
   /**
    * this is called when a second alarm is triggered while a previous alert window is still active.
    */
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     logger.debug { "AlarmAlert.OnNewIntent()" }
+    turnScreenOn()
+    acquireScreenWakeLock()
     val id = intent.getIntExtra(Intents.EXTRA_ID, -1)
     mAlarm = alarmsManager.getAlarm(id)
     setTitle()
@@ -211,12 +240,15 @@ class AlarmAlertFullScreen : FragmentActivity() {
 
   override fun onResume() {
     super.onResume()
+    turnScreenOn()
+    acquireScreenWakeLock()
     findViewById<Button>(R.id.alert_button_snooze)?.isEnabled = isSnoozeEnabled
     findViewById<View>(R.id.alert_text_snooze)?.isEnabled = isSnoozeEnabled
   }
 
   override fun onPause() {
     super.onPause()
+    releaseScreenWakeLock()
     disposableDialog.dispose()
   }
 

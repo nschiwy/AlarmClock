@@ -101,9 +101,26 @@ class NotificationsPlugin(
     }
 
     try {
-      mContext.startActivity(notify.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        val options = android.app.ActivityOptions.makeBasic()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+          options.pendingIntentBackgroundActivityStartMode =
+              android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+        } else if (Build.VERSION.SDK_INT >= 33) {
+          @Suppress("DEPRECATION")
+          options.isPendingIntentBackgroundActivityLaunchAllowed = true
+        }
+        pendingNotify.send(mContext, 0, null, null, null, null, options.toBundle())
+      } else {
+        pendingNotify.send()
+      }
     } catch (e: Exception) {
-      logger.error { "Failed to launch AlarmAlertFullScreen: $e" }
+      logger.debug { "Failed to launch AlarmAlertFullScreen via PendingIntent: $e, falling back to startActivity" }
+      try {
+        mContext.startActivity(notify.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      } catch (e2: Exception) {
+        logger.error { "Failed to launch AlarmAlertFullScreen: $e2" }
+      }
     }
   }
 
